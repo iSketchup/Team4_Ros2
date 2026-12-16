@@ -15,13 +15,15 @@ class motor_controller(Node):
         self.declare_parameter('max_angular', 2.84) # rad/s
 
         # Nach so vielen Sekunden ohne Befehl wird gestoppt
-        self.declare_parameter('timeout', 0.1)
+        self.declare_parameter('timeout', 0.5)
         self.last_cmd_time = self.get_clock().now()
         self.stopped = True
 
         self.declare_parameter('stop_distance', 0.3)
         self.front_min = float('inf') # inf = unendlich
         self.scan_sub = self.create_subscription(LaserScan, '/scan', self.scan_callback, 10)
+
+        self.last_cmd = Twist()
 
         self.get_logger().info('debug started')
 
@@ -37,15 +39,10 @@ class motor_controller(Node):
         )
 
         # Ruft watchdog 10-mal pro Sekunde auf
-        self.timer = self.create_timer(0.1, self.watchdog)
+        self.timer = self.create_timer(0.1, self.send_loop)
 
 
     def on_cmd(self, msg):
-
-        out = TwistStamped()
-        out.header.stamp = self.get_clock().now().to_msg()
-        out.header.frame_id = 'base_link'
-
         max_lin = self.get_parameter('max_linear').value
         max_ang = self.get_parameter('max_angular').value
 
@@ -56,24 +53,30 @@ class motor_controller(Node):
         self.last_cmd_time = self.get_clock().now()
         self.stopped = False
 
-        stop_distance = self.get_parameter('stop_distance').value
-        if msg.linear.x > 0 and self.front_min < stop_distance:
-            msg.linear.x = 0.0
-            self.get_logger().warn("Hindernis vorne, Vorwärtsfahrt gesperrt")
+        self.last_cmd = msg
 
-        out.twist = msg
-        self.pub.publish(out)
 
-    def watchdog(self):
+    def send_loop(self):
         timeout = self.get_parameter('timeout').value
         elapsed_time = (self.get_clock().now() - self.last_cmd_time).nanoseconds / 1000000000
+
+        out = TwistStamped()
+        out.header.stamp = self.get_clock().now().to_msg()
+        out.header.frame_id = 'base_link'
+
         if elapsed_time > timeout and not self.stopped:
-            stop = TwistStamped() # neue leere Fahrnachricht
-            stop.header.stamp = self.get_clock().now().to_msg()
-            stop.header.frame_id = 'base_link' # Koordinatensystem des Roboters verwenden
-            self.pub.publish(stop)
             self.stopped = True
             self.get_logger().warn('Watchdog: kein Befehl, Roboter gestoppt')
+        else:
+            out.twist = self.last_cmd
+            # Hindernisstopp
+            stop_distance = self.get_parameter('stop_distance').value
+            if out.twist.linear.x > 0 and self.front_min < stop_distance:
+                out.twist.linear.x = 0.0
+                self.get_logger().warn('Hindernis vorne, Vorwärtsfahrt gesperrt')
+
+        self.pub.publish(out)
+
 
     def scan_callback(self, scan):
         front = scan.ranges[0:31] + scan.ranges[-30:]
