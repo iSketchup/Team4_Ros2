@@ -3,6 +3,8 @@ from typing import cast
 import rclpy
 from geometry_msgs.msg import Twist, TwistStamped
 from rclpy.node import Node
+import math
+from sensor_msgs.msg import LaserScan
 
 
 class motor_controller(Node):
@@ -12,6 +14,12 @@ class motor_controller(Node):
         # Parameter mit Standardwert
         self.declare_parameter('max_linear', 0.22) # m/s
         self.declare_parameter('max_angular', 2.84) # rad/s
+
+        # Nach so vielen Sekunden ohne Befehl wird gestoppt
+        self.declare_parameter('timeout', 0.1)
+        self.last_cmd_time = self.get_clock().now()
+        self.stopped = True
+
 
         self.get_logger().info('debug started')
 
@@ -26,12 +34,16 @@ class motor_controller(Node):
             f'angular={self.get_parameter("max_angular").value}'
         )
 
+        # Ruft watchdog 10-mal pro Sekunde auf
+        self.timer = self.create_timer(0.1, self.watchdog)
+
 
     def on_cmd(self, msg):
 
         out = TwistStamped()
         out.header.stamp = self.get_clock().now().to_msg()
         out.header.frame_id = 'base_link'
+
         max_lin = self.get_parameter('max_linear').value
         max_ang = self.get_parameter('max_angular').value
 
@@ -39,9 +51,22 @@ class motor_controller(Node):
         msg.linear.x = max(-max_lin, min(msg.linear.x, max_lin))
         msg.angular.z = max(-max_ang, min(msg.angular.z, max_ang))
 
+        self.last_cmd_time = self.get_clock().now()
+        self.stopped = False
+
         out.twist = msg
         self.pub.publish(out)
 
+    def watchdog(self):
+        timeout = self.get_parameter('timeout').value
+        elapsed_time = (self.get_clock().now() - self.last_cmd_time).nanoseconds / 1000000000
+        if elapsed_time > timeout and not self.stopped:
+            stop = TwistStamped() # neue leere Fahrnachricht
+            stop.header.stamp = self.get_clock().now().to_msg()
+            stop.header.frame_id = 'base_link' # Koordinatensystem des Roboters verwenden
+            self.pub.publish(stop)
+            self.stopped = True
+            self.get_logger().warn('Watchdog: kein Befehl, Roboter gestoppt')
 
 def main():
     rclpy.init()
