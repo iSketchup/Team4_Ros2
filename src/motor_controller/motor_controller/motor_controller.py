@@ -3,7 +3,6 @@ from typing import cast
 import rclpy
 from geometry_msgs.msg import Twist, TwistStamped
 from rclpy.node import Node
-import math
 from sensor_msgs.msg import LaserScan
 
 
@@ -20,6 +19,9 @@ class motor_controller(Node):
         self.last_cmd_time = self.get_clock().now()
         self.stopped = True
 
+        self.declare_parameter('stop_distance', 0.3)
+        self.front_min = float('inf') # inf = unendlich
+        self.scan_sub = self.create_subscription(LaserScan, '/scan', self.scan_callback, 10)
 
         self.get_logger().info('debug started')
 
@@ -54,6 +56,11 @@ class motor_controller(Node):
         self.last_cmd_time = self.get_clock().now()
         self.stopped = False
 
+        stop_distance = self.get_parameter('stop_distance').value
+        if msg.linear.x > 0 and self.front_min < stop_distance:
+            msg.linear.x = 0.0
+            self.get_logger().warn("Hindernis vorne, Vorwärtsfahrt gesperrt")
+
         out.twist = msg
         self.pub.publish(out)
 
@@ -67,6 +74,17 @@ class motor_controller(Node):
             self.pub.publish(stop)
             self.stopped = True
             self.get_logger().warn('Watchdog: kein Befehl, Roboter gestoppt')
+
+    def scan_callback(self, scan):
+        front = scan.ranges[0:31] + scan.ranges[-30:]
+        valid = []
+        for i in front:
+            if i > 0.0:
+                valid.append(i)
+        if valid:
+            self.front_min = min(valid)
+        else:
+            self.front_min = float('inf')
 
 def main():
     rclpy.init()
