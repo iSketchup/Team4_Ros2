@@ -1,7 +1,7 @@
 import rclpy
 from rclpy.node import Node
 from sensor_msgs.msg import LaserScan
-
+import math
 
 class LidarMonitor(Node):
     def __init__(self):
@@ -17,7 +17,8 @@ class LidarMonitor(Node):
         center_index = len(ranges)//2
 
         distance = ranges[center_index]
-        self.get_logger().info(f'Lidar Monitor received distance: {distance:.2f}m')
+        if math.isfinite(distance):
+            self.get_logger().info(f'Lidar Monitor received distance: {distance:.2f}m')
 
 
 
