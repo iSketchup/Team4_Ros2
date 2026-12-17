@@ -17,18 +17,15 @@ class LidarMonitor(Node):
         center_index = len(ranges)//2
 
         distance = ranges[center_index]
+        self.get_logger().info(type(distance))
         if math.isfinite(distance):
             self.get_logger().info(f'Lidar Monitor received distance: {distance:.2f}m')
-
-
-
 
 def main(args=None):
     rclpy.init(args=args)
     node = LidarMonitor()
     try:
         rclpy.spin(node)
-
     finally:
         node.destroy_node()
         rclpy.shutdown()

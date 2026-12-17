@@ -14,7 +14,7 @@ class KeyboardTeleop(Node):
 
         self.publisher = self.create_publisher(Twist, '/cmd_vel_key', 10)
 
-        self.declare_parameter('linear_speed', 0.3)
+        self.declare_parameter('linear_speed', 0.05)
         self.declare_parameter('angular_speed', 0.8)
 
         self.linear_speed = self.get_parameter('linear_speed').value
@@ -62,16 +62,56 @@ class KeyboardTeleop(Node):
         print(self.angular_speed)
         print(self.linear_speed)
         if self.current_key == 'w':
-            msg.linear.x = self.linear_speed
-        if self.current_key == 's':
             msg.linear.x = -self.linear_speed
+        if self.current_key == 's':
+            msg.linear.x = self.linear_speed
         if self.current_key == 'a':
             msg.angular.z = self.angular_speed
         if self.current_key == 'd':
             msg.angular.z = -self.angular_speed
+        if self.current_key == '1':
+            # increase linear speed
+            self.linear_speed = 0.08
+        if self.current_key == '2':
+            # increase linear speed
+            self.linear_speed = 0.10
+            pass
+        if self.current_key == '3':
+            self.linear_speed = 0.12
+            # increase linear speed
+            pass
+        if self.current_key == '4':
+            self.linear_speed = 0.14
+            # increase linear speed
+            pass
+        if self.current_key == '5':
+            self.linear_speed = 0.16
+            # increase linear speed
+            pass
+        if self.current_key == '6':
+            self.linear_speed = 0.18
+            # increase linear speed
+            pass
+        if self.current_key == '7':
+            self.linear_speed = 0.20
+            # increase linear speed
+            pass
+        if self.current_key == '8':
+            self.linear_speed = 0.22
+            # increase linear speed
+            pass
+        if self.current_key == '9':
+            self.linear_speed = 0.24
+            # increase linear speed
+            pass
+        if self.current_key == '0':
+            self.linear_speed = 0.26
+            # increase linear speed
+            pass
         if self.current_key == 'q':
             self.stop()
             self.shutdown()
+            self.destroy_node()
             rclpy.shutdown()
             return
         elif self.current_key == ' ':
@@ -91,10 +131,8 @@ def main(args=None):
     node = KeyboardTeleop()
     try:
         rclpy.spin(node)
-    finally:
-        node.stop()
+    except KeyboardInterrupt:
         node.shutdown()
         node.destroy_node()
-        rclpy.shutdown()
 if __name__ == '__main__':
     main()
